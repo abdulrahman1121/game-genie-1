@@ -16,7 +16,30 @@ function fakeDb() {
     docs,
     collection: (name) => ({
       doc: (id) => ({ ...ref(`${name}/${id}`), get: async () => snapshot(`${name}/${id}`) }),
+      // Only the one query shape the sweep uses: where(field, '<=', Date).limit(n).get().
+      where: (field, op, value) => {
+        if (op !== '<=') throw new Error(`fake db does not model where(..., '${op}', ...)`);
+        let max = Infinity;
+        const query = {
+          limit: (n) => { max = n; return query; },
+          get: async () => {
+            const matches = [...docs.entries()]
+              .filter(([path, data]) => path.startsWith(`${name}/`) && data[field].getTime() <= value.getTime())
+              .slice(0, max)
+              .map(([path]) => ({ ref: ref(path) }));
+            return { empty: matches.length === 0, size: matches.length, docs: matches };
+          },
+        };
+        return query;
+      },
     }),
+    batch: () => {
+      const paths = [];
+      return {
+        delete: (r) => paths.push(r.path),
+        commit: async () => paths.forEach((path) => docs.delete(path)),
+      };
+    },
     runTransaction: async (fn) => fn({
       get: async (r) => snapshot(r.path),
       set: (r, data) => docs.set(r.path, data),
