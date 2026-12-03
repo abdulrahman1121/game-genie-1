@@ -9,6 +9,7 @@
 const { appendGame } = require('./sessionHistory');
 
 const COLLECTION = 'sessions';
+const SWEEP_BATCH_SIZE = 500; // Firestore allows at most 500 writes in one batch
 
 function isExpired(data) {
   return data.expiresAt.toMillis() <= Date.now();
@@ -37,4 +38,19 @@ async function recordFinishedGame(db, { nonce, exp }, game) {
   });
 }
 
-module.exports = { getHistory, recordFinishedGame };
+// Deletes sessions whose expiresAt has passed and returns how many it removed. One call removes
+// at most `limit` docs; the caller decides whether to go again.
+async function deleteExpiredSessions(db, nowMs = Date.now(), limit = SWEEP_BATCH_SIZE) {
+  const snap = await db
+    .collection(COLLECTION)
+    .where('expiresAt', '<=', new Date(nowMs))
+    .limit(limit)
+    .get();
+  if (snap.empty) return 0;
+  const batch = db.batch();
+  snap.docs.forEach((doc) => batch.delete(doc.ref));
+  await batch.commit();
+  return snap.size;
+}
+
+module.exports = { getHistory, recordFinishedGame, deleteExpiredSessions, SWEEP_BATCH_SIZE };
