@@ -1,5 +1,9 @@
 # Architecture changes
 
+## 2026-12-16: favicon and link preview (branch feat/adding-genie, `built`, not yet deployed)
+- Static files `favicon.png` and `og-image.jpg` in `frontend/public/`, plus icon and Open Graph tags in `index.html`. No data flow changes.
+- Crawlers read the tags from the raw HTML, so `og:image` is an absolute URL. See CLAUDE.md Decisions Log (favicon and link preview).
+
 ## 2026-12-03: expired sessions deleted by the backend (branch feat/session-cleanup, not yet deployed)
 - New `lib/sessionCleanup.js` and `deleteExpiredSessions` in `lib/sessionStore.js`; `POST /api/session/start` triggers a sweep at most once per 24h.
 - Replaces the planned Firestore TTL policy, which requires billing. See CLAUDE.md Decisions Log (session cleanup).
